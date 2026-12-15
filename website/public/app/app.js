@@ -1,4 +1,10 @@
 const AVATARS = ['🐛', '🌱', '🐱', '🐰', '🐸', '☁️'];
+const P2P_CHUNK_BYTES = 64 * 1024;
+const P2P_BUFFER_LIMIT = 512 * 1024;
+const MAX_RELAY_BYTES = 25 * 1024 * 1024;
+const RTC_CONFIG = {
+  iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+};
 
 const els = {
   connectionSubtitle: document.getElementById('connectionSubtitle'),
@@ -101,9 +107,13 @@ const state = {
   devices: [],
   transfers: [],
   ws: null,
+  pingTimer: null,
+  rttMs: null,
   reconnectDelay: 1000,
   deferredPrompt: null,
   newTransferIds: new Set(),
+  speedsById: new Map(), // transferId -> { speedText, modeLabel }
+  p2pPeers: new Map(), // peerId -> { pc, dc, readyPromise, incoming }
 };
 
 let audioCtx = null;
@@ -158,6 +168,39 @@ function formatBytes(bytes) {
   return `${val < 10 && u > 0 ? val.toFixed(1) : Math.round(val)} ${units[u]}`;
 }
 
+function formatSpeed(bytesPerSec) {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return '0 B/s';
+  const mbps = (bytesPerSec * 8) / 1_000_000;
+  const mbpsStr = mbps >= 10 ? `${Math.round(mbps)} Mbps` : `${mbps.toFixed(1)} Mbps`;
+  return `${formatBytes(bytesPerSec)}/s (${mbpsStr})`;
+}
+
+function createSpeedTracker() {
+  const startedAt = performance.now();
+  let lastAt = startedAt;
+  let lastBytes = 0;
+  let emaBps = 0;
+  return {
+    sample(loadedBytes) {
+      const now = performance.now();
+      const dt = (now - lastAt) / 1000;
+      const db = loadedBytes - lastBytes;
+      if (dt >= 0.06 && db >= 0) {
+        const inst = db / dt;
+        emaBps = emaBps === 0 ? inst : emaBps * 0.65 + inst * 0.35;
+        lastAt = now;
+        lastBytes = loadedBytes;
+      }
+      const totalSec = Math.max(0.005, (now - startedAt) / 1000);
+      return emaBps > 0 ? emaBps : loadedBytes / totalSec;
+    },
+    finish(totalBytes) {
+      const totalSec = Math.max(0.004, (performance.now() - startedAt) / 1000);
+      return totalBytes / totalSec;
+    },
+  };
+}
+
 function formatTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
@@ -191,9 +234,18 @@ function applyTheme(theme) {
   localStorage.setItem('loradrop_theme', theme);
 }
 
+function closeAllP2P() {
+  for (const peer of state.p2pPeers.values()) {
+    try { peer.dc?.close(); } catch {}
+    try { peer.pc?.close(); } catch {}
+  }
+  state.p2pPeers.clear();
+}
+
 function switchRoom(newCode) {
   const clean = String(newCode || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20);
   if (!clean) return;
+  closeAllP2P();
   state.room = clean;
   localStorage.setItem('loradrop_room', clean);
   els.inputRoomCode.value = clean;
@@ -220,9 +272,7 @@ function initControls() {
   els.btnSound.textContent = state.soundEnabled ? '🔔' : '🔕';
 
   els.btnJoinRoom.addEventListener('click', () => switchRoom(els.inputRoomCode.value));
-  els.inputRoomCode.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') switchRoom(els.inputRoomCode.value);
-  });
+  els.inputRoomCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') switchRoom(els.inputRoomCode.value); });
   els.btnNewRoom.addEventListener('click', () => switchRoom(randomRoomCode()));
 
   els.btnTheme.addEventListener('click', () => applyTheme(state.theme === 'night' ? 'blossom' : 'night'));
@@ -307,6 +357,7 @@ function sendWs(payload) {
 }
 
 function connectWebSocket() {
+  clearInterval(state.pingTimer);
   if (state.ws) { try { state.ws.close(); } catch {} }
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/api/ws?room=${encodeURIComponent(state.room)}`);
@@ -322,15 +373,25 @@ function connectWebSocket() {
       os: state.myOs,
       avatar: state.myAvatar,
     }));
+    ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+    state.pingTimer = setInterval(() => sendWs({ type: 'ping', ts: Date.now() }), 10000);
   });
 
-  ws.addEventListener('message', (event) => {
+  ws.addEventListener('message', async (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
 
+    if (msg.type === 'pong' && msg.ts) {
+      state.rttMs = Math.max(1, Date.now() - Number(msg.ts));
+      updateSubtitle();
+      return;
+    }
+
     if (msg.type === 'welcome') {
       state.devices = msg.devices || [];
-      state.transfers = msg.transfers || [];
+      const relayTransfers = (msg.transfers || []).map((t) => ({ ...t, modeLabel: '☁️ Cloud Relay' }));
+      const p2pOnly = state.transfers.filter((t) => t.isP2P);
+      state.transfers = [...p2pOnly, ...relayTransfers];
       ensureValidSelection();
       renderDevices();
       renderTransfers();
@@ -346,8 +407,13 @@ function connectWebSocket() {
       return;
     }
 
+    if (msg.type === 'rtc:signal' && msg.from && msg.signal) {
+      await handleRtcSignal(msg.from, msg.signal);
+      return;
+    }
+
     if (msg.type === 'transfer:new' && msg.transfer) {
-      const t = msg.transfer;
+      const t = { ...msg.transfer, modeLabel: '☁️ Cloud Relay' };
       if (!state.transfers.some((x) => x.id === t.id)) {
         state.transfers.unshift(t);
         state.newTransferIds.add(t.id);
@@ -359,7 +425,9 @@ function connectWebSocket() {
         playChime('receive');
         setPokaMood('happy', 1500);
         showToast(`🎁 ${t.senderName} sent ${t.filename}`);
-        if (state.autoReceive && t.kind === 'file' && t.downloadUrl) triggerDownload(t);
+        if (state.autoReceive && t.kind === 'file' && t.downloadUrl) {
+          await downloadWithSpeed(t, true);
+        }
       }
       return;
     }
@@ -371,6 +439,7 @@ function connectWebSocket() {
   });
 
   ws.addEventListener('close', () => {
+    clearInterval(state.pingTimer);
     if (state.ws !== ws) return;
     els.connectionSubtitle.textContent = 'Reconnecting to room…';
     setTimeout(() => {
@@ -383,10 +452,11 @@ function connectWebSocket() {
 
 function updateSubtitle() {
   const count = state.devices.length;
+  const rtt = state.rttMs ? ` · ${state.rttMs} ms` : '';
   els.connectionSubtitle.textContent =
     count <= 1
-      ? `Room ${state.room} · Tap Pair Phone to join from Android`
-      : `Room ${state.room} · ${count} devices connected`;
+      ? `Room ${state.room} · Tap Pair Phone to join from Android${rtt}`
+      : `Room ${state.room} · ${count} devices connected${rtt}`;
 }
 
 function ensureValidSelection() {
@@ -397,16 +467,190 @@ function ensureValidSelection() {
   }
 }
 
+/* ---------- WebRTC Direct LAN P2P ---------- */
+function getOrCreatePeer(peerId, isInitiator) {
+  let peer = state.p2pPeers.get(peerId);
+  if (peer && peer.pc.connectionState !== 'failed' && peer.pc.connectionState !== 'closed') {
+    return peer;
+  }
+
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  let resolveReady;
+  const readyPromise = new Promise((res) => { resolveReady = res; });
+
+  peer = {
+    pc,
+    dc: null,
+    readyPromise,
+    resolveReady,
+    incoming: null,
+    pendingCandidates: [],
+  };
+  state.p2pPeers.set(peerId, peer);
+
+  const wireDataChannel = (dc) => {
+    dc.binaryType = 'arraybuffer';
+    dc.bufferedAmountLowThreshold = P2P_BUFFER_LIMIT;
+    peer.dc = dc;
+
+    dc.onopen = () => {
+      peer.resolveReady(true);
+    };
+    dc.onclose = () => {
+      peer.resolveReady(false);
+      state.p2pPeers.delete(peerId);
+    };
+    dc.onerror = () => {
+      peer.resolveReady(false);
+    };
+    dc.onmessage = (ev) => handleP2PMessage(peer, ev.data);
+  };
+
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate) {
+      sendWs({ type: 'rtc:signal', to: peerId, signal: { candidate: ev.candidate } });
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      peer.resolveReady(false);
+      state.p2pPeers.delete(peerId);
+    }
+  };
+
+  if (isInitiator) {
+    const dc = pc.createDataChannel('loradrop', { ordered: true });
+    wireDataChannel(dc);
+  } else {
+    pc.ondatachannel = (ev) => wireDataChannel(ev.channel);
+  }
+
+  return peer;
+}
+
+async function handleRtcSignal(fromId, signal) {
+  try {
+    if (signal.sdp) {
+      const peer = getOrCreatePeer(fromId, false);
+      await peer.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+      for (const c of peer.pendingCandidates) {
+        await peer.pc.addIceCandidate(c).catch(() => {});
+      }
+      peer.pendingCandidates = [];
+
+      if (signal.sdp.type === 'offer') {
+        const answer = await peer.pc.createAnswer();
+        await peer.pc.setLocalDescription(answer);
+        sendWs({ type: 'rtc:signal', to: fromId, signal: { sdp: peer.pc.localDescription } });
+      }
+    } else if (signal.candidate) {
+      const peer = state.p2pPeers.get(fromId);
+      if (!peer) return;
+      const cand = new RTCIceCandidate(signal.candidate);
+      if (peer.pc.remoteDescription) {
+        await peer.pc.addIceCandidate(cand).catch(() => {});
+      } else {
+        peer.pendingCandidates.push(cand);
+      }
+    }
+  } catch {
+    // Fallback to cloud relay seamlessly
+  }
+}
+
+async function ensureP2PChannel(peerId, timeoutMs = 2500) {
+  if (typeof RTCPeerConnection === 'undefined') return null;
+  const existing = state.p2pPeers.get(peerId);
+  if (existing?.dc?.readyState === 'open') return existing;
+
+  const peer = getOrCreatePeer(peerId, true);
+  try {
+    const offer = await peer.pc.createOffer();
+    await peer.pc.setLocalDescription(offer);
+    sendWs({ type: 'rtc:signal', to: peerId, signal: { sdp: peer.pc.localDescription } });
+  } catch {
+    return null;
+  }
+
+  const ok = await Promise.race([
+    peer.readyPromise,
+    new Promise((res) => setTimeout(() => res(false), timeoutMs)),
+  ]);
+  return ok && peer.dc?.readyState === 'open' ? peer : null;
+}
+
+function handleP2PMessage(peer, data) {
+  if (typeof data === 'string') {
+    let msg;
+    try { msg = JSON.parse(data); } catch { return; }
+
+    if (msg.kind === 'file-start') {
+      peer.incoming = {
+        meta: msg,
+        chunks: [],
+        received: 0,
+        tracker: createSpeedTracker(),
+      };
+      return;
+    }
+
+    if (msg.kind === 'file-end' && peer.incoming && peer.incoming.meta.id === msg.id) {
+      const inc = peer.incoming;
+      peer.incoming = null;
+      const bps = inc.tracker.finish(inc.received);
+      const blob = new Blob(inc.chunks, { type: inc.meta.mimeType || 'application/octet-stream' });
+      const blobUrl = URL.createObjectURL(blob);
+      const speedText = formatSpeed(bps);
+
+      const record = {
+        id: inc.meta.id,
+        kind: 'file',
+        isP2P: true,
+        modeLabel: '⚡ Direct LAN P2P',
+        filename: inc.meta.filename,
+        size: inc.received,
+        mimeType: inc.meta.mimeType || 'application/octet-stream',
+        senderId: inc.meta.senderId,
+        senderName: inc.meta.senderName,
+        targetDeviceId: inc.meta.targetDeviceId,
+        targetName: inc.meta.targetName,
+        createdAt: Date.now(),
+        downloadUrl: blobUrl,
+      };
+      state.speedsById.set(record.id, { speedText, modeLabel: record.modeLabel });
+      state.transfers.unshift(record);
+      state.newTransferIds.add(record.id);
+      renderTransfers();
+
+      playChime('receive');
+      setPokaMood('happy', 1500);
+      showToast(`⚡ ${record.senderName} sent ${record.filename} (${speedText})`);
+      if (state.autoReceive) {
+        triggerBlobDownload(blobUrl, record.filename);
+      }
+    }
+    return;
+  }
+
+  if (peer.incoming && data instanceof ArrayBuffer) {
+    peer.incoming.chunks.push(data);
+    peer.incoming.received += data.byteLength;
+    peer.incoming.tracker.sample(peer.incoming.received);
+  }
+}
+
+/* ---------- Device Radar ---------- */
 function renderDevices() {
   els.deviceCountPill.textContent = `${state.devices.length} online`;
   els.devicesList.innerHTML = '';
 
   const targetOptions = [
-    { id: 'all', name: 'All Devices in Room', sub: `Broadcast in room ${state.room}`, avatar: '✨', isAll: true },
+    { id: 'all', name: 'All Devices in Room', sub: `Cloud Relay broadcast (${state.room})`, avatar: '✨', isAll: true },
     ...state.devices.map((d) => ({
       id: d.id,
       name: d.name,
-      sub: `${osIcon(d.os)} ${d.os}${d.id === state.myId ? ' · You' : ''}`,
+      sub: `${osIcon(d.os)} ${d.os}${d.id === state.myId ? ' · You' : ' · Direct P2P Ready'}`,
       avatar: d.avatar || '🐛',
     })),
   ];
@@ -467,6 +711,7 @@ function updateTargetHeadline() {
   els.targetLabel.textContent = found ? found.name : 'All Devices';
 }
 
+/* ---------- Drag & Drop + Uploads ---------- */
 function setupDropHandlers() {
   let dragDepth = 0;
   const activate = () => {
@@ -517,29 +762,129 @@ function setupDropHandlers() {
   });
 }
 
-async function enqueueFiles(fileList) {
-  for (const file of Array.from(fileList)) await uploadSingleFile(file);
+function createProgressCard(file) {
+  const item = document.createElement('div');
+  item.className = 'upload-item';
+  const row = document.createElement('div');
+  row.className = 'upload-row';
+  const nameSpan = document.createElement('span');
+  nameSpan.textContent = `${fileIcon(file.type, file.name)} ${file.name} (${formatBytes(file.size)})`;
+  const statusSpan = document.createElement('span');
+  statusSpan.textContent = 'Connecting…';
+  row.append(nameSpan, statusSpan);
+  const track = document.createElement('div');
+  track.className = 'progress-track';
+  const fill = document.createElement('div');
+  fill.className = 'progress-fill';
+  track.appendChild(fill);
+  item.append(row, track);
+  els.uploadQueue.prepend(item);
+  return { item, statusSpan, fill };
 }
 
-function uploadSingleFile(file) {
-  return new Promise((resolve) => {
-    const item = document.createElement('div');
-    item.className = 'upload-item';
-    const row = document.createElement('div');
-    row.className = 'upload-row';
-    const nameSpan = document.createElement('span');
-    nameSpan.textContent = `${fileIcon(file.type, file.name)} ${file.name}`;
-    const statusSpan = document.createElement('span');
-    statusSpan.textContent = '0%';
-    row.append(nameSpan, statusSpan);
-    const track = document.createElement('div');
-    track.className = 'progress-track';
-    const fill = document.createElement('div');
-    fill.className = 'progress-fill';
-    track.appendChild(fill);
-    item.append(row, track);
-    els.uploadQueue.prepend(item);
+async function enqueueFiles(fileList) {
+  for (const file of Array.from(fileList)) {
+    await sendFileAuto(file);
+  }
+}
 
+async function sendFileAuto(file) {
+  const targetIsSpecificPeer = state.selectedTargetId !== 'all' && state.selectedTargetId !== state.myId;
+  const ui = createProgressCard(file);
+
+  if (targetIsSpecificPeer) {
+    ui.statusSpan.textContent = 'Connecting Direct Wi-Fi P2P…';
+    const peer = await ensureP2PChannel(state.selectedTargetId, 2500);
+    if (peer) {
+      const ok = await sendViaP2P(peer, file, ui);
+      if (ok) return;
+    }
+  }
+
+  if (file.size > MAX_RELAY_BYTES) {
+    ui.statusSpan.textContent = 'Needs local app (>25 MB)';
+    showToast('File >25 MB and direct P2P unavailable — use local Desktop LAN app for unlimited size!');
+    return;
+  }
+
+  await uploadViaCloudRelay(file, ui);
+}
+
+async function sendViaP2P(peer, file, ui) {
+  try {
+    const dc = peer.dc;
+    const targetName = els.targetLabel.textContent || 'Selected Device';
+    const id = crypto.randomUUID ? crypto.randomUUID() : `p2p-${Date.now()}`;
+    const tracker = createSpeedTracker();
+
+    dc.send(JSON.stringify({
+      kind: 'file-start',
+      id,
+      filename: file.name || 'drop.bin',
+      size: file.size,
+      mimeType: file.type || 'application/octet-stream',
+      senderId: state.myId,
+      senderName: state.myName,
+      targetDeviceId: state.selectedTargetId,
+      targetName,
+    }));
+
+    let offset = 0;
+    while (offset < file.size) {
+      if (dc.readyState !== 'open') return false;
+      if (dc.bufferedAmount > P2P_BUFFER_LIMIT) {
+        await new Promise((res) => {
+          const onLow = () => { dc.removeEventListener('bufferedamountlow', onLow); res(); };
+          dc.addEventListener('bufferedamountlow', onLow);
+          setTimeout(onLow, 150);
+        });
+      }
+      const chunk = await file.slice(offset, offset + P2P_CHUNK_BYTES).arrayBuffer();
+      dc.send(chunk);
+      offset += chunk.byteLength;
+      const pct = Math.min(100, Math.round((offset / Math.max(1, file.size)) * 100));
+      const bps = tracker.sample(offset);
+      ui.fill.style.width = `${pct}%`;
+      ui.statusSpan.textContent = `⚡ P2P ${pct}% · ${formatSpeed(bps)}`;
+    }
+
+    dc.send(JSON.stringify({ kind: 'file-end', id }));
+    const finalBps = tracker.finish(file.size);
+    const speedText = formatSpeed(finalBps);
+
+    ui.fill.style.width = '100%';
+    ui.statusSpan.textContent = `⚡ Direct P2P · ${speedText}`;
+    setTimeout(() => ui.item.remove(), 4200);
+
+    const record = {
+      id,
+      kind: 'file',
+      isP2P: true,
+      modeLabel: '⚡ Direct LAN P2P',
+      filename: file.name || 'drop.bin',
+      size: file.size,
+      mimeType: file.type || 'application/octet-stream',
+      senderId: state.myId,
+      senderName: state.myName,
+      targetDeviceId: state.selectedTargetId,
+      targetName,
+      createdAt: Date.now(),
+      downloadUrl: URL.createObjectURL(file),
+    };
+    state.speedsById.set(id, { speedText, modeLabel: record.modeLabel });
+    state.transfers.unshift(record);
+    renderTransfers();
+
+    playChime('drop');
+    setPokaMood('happy', 1400);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function uploadViaCloudRelay(file, ui) {
+  return new Promise((resolve) => {
     const params = new URLSearchParams({
       room: state.room,
       filename: file.name || 'drop.bin',
@@ -550,35 +895,44 @@ function uploadSingleFile(file) {
     });
 
     const xhr = new XMLHttpRequest();
-    const startedAt = performance.now();
+    const tracker = createSpeedTracker();
     xhr.open('POST', `/api/upload?${params.toString()}`);
 
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       const pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
-      const sec = Math.max(0.1, (performance.now() - startedAt) / 1000);
-      fill.style.width = `${pct}%`;
-      statusSpan.textContent = `${pct}% · ${formatBytes(e.loaded / sec)}/s`;
+      const bps = tracker.sample(e.loaded);
+      ui.fill.style.width = `${pct}%`;
+      ui.statusSpan.textContent = `☁️ ${pct}% · ${formatSpeed(bps)}`;
     };
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        fill.style.width = '100%';
-        statusSpan.textContent = 'Delivered ✨';
+        const finalBps = tracker.finish(file.size);
+        const speedText = formatSpeed(finalBps);
+        try {
+          const { transfer } = JSON.parse(xhr.responseText);
+          if (transfer?.id) {
+            state.speedsById.set(transfer.id, { speedText, modeLabel: '☁️ Cloud Relay' });
+            renderTransfers();
+          }
+        } catch {}
+        ui.fill.style.width = '100%';
+        ui.statusSpan.textContent = `☁️ Relay · ${speedText}`;
         playChime('drop');
         setPokaMood('happy', 1400);
-        setTimeout(() => item.remove(), 1800);
+        setTimeout(() => ui.item.remove(), 4200);
       } else {
         let errText = 'Failed';
         try { errText = JSON.parse(xhr.responseText).error || errText; } catch {}
-        statusSpan.textContent = 'Too large / Error';
+        ui.statusSpan.textContent = 'Error';
         showToast(errText);
       }
       resolve();
     };
 
     xhr.onerror = () => {
-      statusSpan.textContent = 'Network error';
+      ui.statusSpan.textContent = 'Network error';
       showToast(`Network error sending ${file.name}`);
       resolve();
     };
@@ -614,13 +968,48 @@ async function sendSnippetText(text) {
   }
 }
 
-function triggerDownload(t) {
+function triggerBlobDownload(href, filename) {
   const a = document.createElement('a');
-  a.href = t.downloadUrl;
-  a.download = t.filename;
+  a.href = href;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+async function downloadWithSpeed(t, silent = false) {
+  if (t.isP2P && t.downloadUrl) {
+    triggerBlobDownload(t.downloadUrl, t.filename);
+    return;
+  }
+  const tracker = createSpeedTracker();
+  try {
+    const res = await fetch(t.downloadUrl);
+    if (!res.ok || !res.body) {
+      triggerBlobDownload(t.downloadUrl, t.filename);
+      return;
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let received = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      tracker.sample(received);
+    }
+    const finalBps = tracker.finish(received);
+    const speedText = formatSpeed(finalBps);
+    state.speedsById.set(t.id, { speedText, modeLabel: t.modeLabel || '☁️ Cloud Relay' });
+    renderTransfers();
+    if (!silent) showToast(`Saved ${t.filename} · ${speedText}`);
+    const blobUrl = URL.createObjectURL(new Blob(chunks, { type: t.mimeType || 'application/octet-stream' }));
+    triggerBlobDownload(blobUrl, t.filename);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch {
+    triggerBlobDownload(t.downloadUrl, t.filename);
+  }
 }
 
 function renderTransfers() {
@@ -654,7 +1043,10 @@ function renderTransfers() {
     name.textContent = t.filename;
     const sub = document.createElement('div');
     sub.className = 'transfer-sub';
-    sub.textContent = `${formatBytes(t.size)} · ${t.senderName} → ${t.targetName} · ${formatTime(t.createdAt)}`;
+    const speedInfo = state.speedsById.get(t.id);
+    const modeTag = speedInfo?.modeLabel || t.modeLabel || '☁️ Cloud Relay';
+    const speedPart = speedInfo?.speedText ? ` · ${speedInfo.speedText}` : '';
+    sub.textContent = `${formatBytes(t.size)}${speedPart} · ${modeTag} · ${t.senderName} → ${t.targetName} · ${formatTime(t.createdAt)}`;
     meta.append(name, sub);
 
     if (t.kind === 'snippet' && t.text) {
@@ -690,7 +1082,7 @@ function renderTransfers() {
       btnSave.type = 'button';
       btnSave.className = 'pill-btn pill-primary';
       btnSave.textContent = 'Save';
-      btnSave.addEventListener('click', () => triggerDownload(t));
+      btnSave.addEventListener('click', () => downloadWithSpeed(t, false));
       actions.appendChild(btnSave);
     }
 
@@ -700,6 +1092,12 @@ function renderTransfers() {
     btnDel.title = 'Remove parcel';
     btnDel.textContent = '🗑️';
     btnDel.addEventListener('click', async () => {
+      if (t.isP2P) {
+        if (t.downloadUrl?.startsWith('blob:')) URL.revokeObjectURL(t.downloadUrl);
+        state.transfers = state.transfers.filter((x) => x.id !== t.id);
+        renderTransfers();
+        return;
+      }
       await fetch(`/api/files/${t.id}?room=${encodeURIComponent(state.room)}`, { method: 'DELETE' }).catch(() => {});
     });
     actions.appendChild(btnDel);
@@ -716,7 +1114,7 @@ function canPreview(mime = '') {
 async function openPreview(t) {
   els.previewTitle.textContent = t.filename;
   els.previewBody.innerHTML = '';
-  const url = `${t.downloadUrl}&inline=1`;
+  const url = t.isP2P ? t.downloadUrl : `${t.downloadUrl}&inline=1`;
   if (t.mimeType.startsWith('image/')) {
     const img = document.createElement('img');
     img.src = url;
