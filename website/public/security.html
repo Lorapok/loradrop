@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#26a673" />
+  <title>Security — LoraDrop · Lorapok Labs</title>
+  <meta name="description" content="LoraDrop security architecture, filename sanitization, LAN PIN protection, HTTPS/WSS transport, and vulnerability reporting." />
+  <link rel="canonical" href="https://loradrop.lorapok.tech/security" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C6E7QEG63P"></script>
+  <script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="wordmark" href="/"><img src="/media/loradrop-logo.png" alt="LoraDrop" /><span>LoraDrop<small>by Lorapok Labs</small></span></a>
+      <nav class="nav-links">
+        <a href="/app">Use Live PWA</a>
+        <a href="/downloads">Downloads</a>
+        <a href="/about">About</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="/app">Launch App ✨</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="doc-card">
+      <p class="eyebrow">SECURITY</p>
+      <h1>Security Architecture &amp; Responsible Disclosure</h1>
+
+      <h2>Built-In Protections</h2>
+      <ul>
+        <li><strong>Path Traversal &amp; Filename Sanitization:</strong> All uploaded filenames are stripped of directory segments and unsafe characters, and saved with UUID prefixes.</li>
+        <li><strong>Transport Encryption:</strong> The hosted PWA runs exclusively over HTTPS and WSS via Cloudflare edge TLS. Local deployments support <code>--https</code> and <code>--pin &lt;code&gt;</code>.</li>
+        <li><strong>Room Isolation &amp; Auto-Expiry:</strong> Hosted cloud rooms are isolated by room code and automatically purged after 1 hour.</li>
+        <li><strong>Checksum Verification:</strong> Every desktop/portable artifact publishes its SHA-256 hash in <code>SHA256SUMS.txt</code>.</li>
+      </ul>
+
+      <h2>Report a Vulnerability</h2>
+      <p>Please report security issues privately to <a href="mailto:founder@lorapok.tech">founder@lorapok.tech</a> before public disclosure.</p>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <span>© 2026 <a href="https://lorapok.tech">Lorapok Labs</a></span>
+    <nav class="footer-links">
+      <a href="/about">About</a><a href="/license">License</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/security">Security</a>
+    </nav>
+  </footer>
+</body>
+</html>

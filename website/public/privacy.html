@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#26a673" />
+  <title>Privacy Policy — LoraDrop · Lorapok Labs</title>
+  <meta name="description" content="How LoraDrop handles local LAN transfers, ephemeral cloud room relay data, and Google Analytics consent." />
+  <link rel="canonical" href="https://loradrop.lorapok.tech/privacy" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C6E7QEG63P"></script>
+  <script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="wordmark" href="/"><img src="/media/loradrop-logo.png" alt="LoraDrop" /><span>LoraDrop<small>by Lorapok Labs</small></span></a>
+      <nav class="nav-links">
+        <a href="/app">Use Live PWA</a>
+        <a href="/downloads">Downloads</a>
+        <a href="/about">About</a>
+        <a class="active" href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="/app">Launch App ✨</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="doc-card">
+      <p class="eyebrow">PRIVACY · UPDATED DECEMBER 15, 2026</p>
+      <h1>Privacy Policy</h1>
+
+      <h2>1. Local Portable Software (LAN Mode)</h2>
+      <p>When you run LoraDrop locally (via <code>loradrop</code>, the <code>.deb</code> package, or portable archives), your files and notes stay strictly on your local network and disk. The local software contains <strong>zero advertising, zero trackers, and zero outbound telemetry</strong>.</p>
+
+      <h2>2. Hosted Direct Web App (<code>loradrop.lorapok.tech/app</code>)</h2>
+      <ul>
+        <li><strong>Ephemeral Room Storage:</strong> Files and text snippets uploaded to a hosted room are stored temporarily in Cloudflare Durable Object storage solely to deliver them to connected peers in that room.</li>
+        <li><strong>Automatic Deletion:</strong> Room transfers automatically expire and are purged after <strong>1 hour</strong>, or immediately when you click the delete button.</li>
+        <li><strong>Local Browser Preferences:</strong> Device name, mascot avatar, theme choice, and room preference are stored locally in your browser's <code>localStorage</code>.</li>
+      </ul>
+
+      <h2>3. Website Analytics (Google Analytics 4)</h2>
+      <p>On the <code>loradrop.lorapok.tech</code> website, we use Google Analytics 4 (Measurement ID <code>G-C6E7QEG63P</code>) configured with Google Consent Mode and IP anonymization. Analytics storage defaults to <code>denied</code> until you tap <strong>Allow</strong> on the preference banner. We do not inspect or log the contents of files transferred through LoraDrop.</p>
+
+      <h2>4. Contact</h2>
+      <p>For privacy questions or data requests, email <a href="mailto:founder@lorapok.tech">founder@lorapok.tech</a>.</p>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <span>© 2026 <a href="https://lorapok.tech">Lorapok Labs</a></span>
+    <nav class="footer-links">
+      <a href="/about">About</a><a href="/license">License</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/security">Security</a>
+    </nav>
+  </footer>
+</body>
+</html>
