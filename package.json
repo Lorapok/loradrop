@@ -1,0 +1,46 @@
+{
+  "name": "loradrop",
+  "version": "1.0.0",
+  "description": "Cute, portable, zero-dependency LAN file drop hub and PWA by Lorapok Labs for Linux, Android, Windows, and macOS.",
+  "type": "module",
+  "main": "server.mjs",
+  "homepage": "https://loradrop.lorapok.tech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lorapok/loradrop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Lorapok/loradrop/issues"
+  },
+  "keywords": [
+    "file-sharing",
+    "lan-drop",
+    "pwa",
+    "android",
+    "linux",
+    "lorapok",
+    "drag-and-drop"
+  ],
+  "bin": {
+    "loradrop": "./server.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "lib/",
+    "public/",
+    "loradrop",
+    "loradrop.bat",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/server.test.mjs",
+    "build:releases": "node scripts/build-releases.mjs"
+  },
+  "author": "Lorapok Labs <founder@lorapok.tech> (https://lorapok.tech)",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

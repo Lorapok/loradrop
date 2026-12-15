@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="blossom">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#26a673" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>LoraDrop — Cute Cross-Platform File Drop · Lorapok Labs</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-blobs" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar card-glass">
+      <div class="brand">
+        <img src="/icons/icon.svg" alt="LoraDrop Poka" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1>LoraDrop</h1>
+            <span class="badge-brand">Lorapok Labs</span>
+          </div>
+          <p class="brand-sub" id="connectionSubtitle">Connecting to local nest…</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="pill-btn pill-soft" id="btnQr" title="Pair Android via QR Code">
+          <span class="btn-emoji">📱</span>
+          <span>Pair Phone</span>
+        </button>
+        <button type="button" class="pill-btn pill-soft hidden" id="btnInstallPwa" title="Install as App">
+          <span class="btn-emoji">✨</span>
+          <span>Install PWA</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnSound" title="Toggle cute sound chimes" aria-pressed="true">🔔</button>
+        <button type="button" class="icon-btn" id="btnTheme" title="Switch Blossom / Night Firefly theme">🌙</button>
+      </div>
+    </header>
+
+    <section class="self-bar card-glass">
+      <div class="self-identity">
+        <button type="button" class="avatar-btn" id="btnCycleAvatar" title="Tap to change your cute mascot avatar">🐛</button>
+        <div class="self-meta">
+          <span class="eyebrow">YOUR DEVICE</span>
+          <div class="name-edit-row">
+            <input type="text" id="inputMyName" maxlength="36" aria-label="Your device name" />
+            <span class="os-chip" id="myOsBadge">Browser</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="toggle-pill" title="Automatically trigger file download when a drop arrives for this device">
+        <input type="checkbox" id="chkAutoReceive" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-label">Auto-receive</span>
+      </label>
+    </section>
+
+    <main class="main-grid">
+      <section class="panel card-glass devices-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">STEP 1 · PICK RECEIVER</span>
+            <h2>Who gets the drop?</h2>
+          </div>
+          <span class="count-pill" id="deviceCountPill">0 online</span>
+        </div>
+
+        <div class="devices-list" id="devicesList" role="listbox" aria-label="Connected devices">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="host-inbox-note hidden" id="hostInboxNote">
+          <span>📥</span>
+          <span>Host Linux Inbox: <code id="hostInboxPath"></code></span>
+        </div>
+      </section>
+
+      <section class="panel card-glass drop-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">STEP 2 · DRAG &amp; DROP ANYTHING</span>
+            <h2 id="dropHeadline">Send to <span class="target-highlight" id="targetLabel">All Devices</span></h2>
+          </div>
+          <button type="button" class="pill-btn pill-ghost" id="btnToggleSnippet">📝 Text / Link</button>
+        </div>
+
+        <div class="drop-nest" id="dropNest" tabindex="0" role="button" aria-label="Drop any file here or click to browse">
+          <div class="poka-stage" id="pokaStage" data-mood="idle">
+            <svg class="poka-svg" viewBox="0 0 180 150" aria-hidden="true">
+              <ellipse class="poka-wing poka-wing-l" cx="50" cy="78" rx="28" ry="16" transform="rotate(-22 50 78)" />
+              <ellipse class="poka-wing poka-wing-r" cx="130" cy="78" rx="28" ry="16" transform="rotate(22 130 78)" />
+              <path class="poka-ant" d="M77 45 Q65 20 48 18" />
+              <path class="poka-ant" d="M103 45 Q115 20 132 18" />
+              <circle class="poka-bulb" cx="48" cy="18" r="8" />
+              <circle class="poka-bulb" cx="132" cy="18" r="8" />
+              <ellipse class="poka-body" cx="90" cy="86" rx="44" ry="46" />
+              <ellipse class="poka-belly" cx="90" cy="102" rx="29" ry="24" />
+              <circle class="poka-eye" cx="74" cy="68" r="5.5" />
+              <circle class="poka-eye" cx="106" cy="68" r="5.5" />
+              <circle class="poka-glint" cx="72" cy="66" r="2" />
+              <circle class="poka-glint" cx="104" cy="66" r="2" />
+              <ellipse class="poka-cheek" cx="63" cy="77" rx="7" ry="4" />
+              <ellipse class="poka-cheek" cx="117" cy="77" rx="7" ry="4" />
+              <path class="poka-mouth" d="M82 78 Q90 85 98 78" />
+            </svg>
+          </div>
+
+          <p class="drop-title" id="dropTitle">Drop any file right here!</p>
+          <p class="drop-sub">Photos, APKs, ZIPs, PDFs, videos, folders-as-files, binaries — anything works. You can also <strong>Ctrl+V</strong> paste.</p>
+
+          <div class="drop-actions">
+            <button type="button" class="pill-btn pill-primary" id="btnPickFiles">
+              <span>📂</span>
+              <span>Choose Files</span>
+            </button>
+            <input type="file" id="fileInput" multiple hidden />
+          </div>
+        </div>
+
+        <div class="snippet-box hidden" id="snippetBox">
+          <textarea id="snippetInput" rows="3" placeholder="Paste a link, command, or cute note for the selected device…"></textarea>
+          <div class="snippet-actions">
+            <button type="button" class="pill-btn pill-primary" id="btnSendSnippet">Send Note ✨</button>
+          </div>
+        </div>
+
+        <div class="upload-queue" id="uploadQueue"></div>
+      </section>
+    </main>
+
+    <section class="panel card-glass transfers-panel">
+      <div class="panel-head transfers-head">
+        <div>
+          <span class="eyebrow">PARCEL TRAY</span>
+          <h2>Incoming &amp; Recent Drops</h2>
+        </div>
+        <div class="filter-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-filter="all">All</button>
+          <button type="button" class="tab-btn" data-filter="inbox">For Me</button>
+          <button type="button" class="tab-btn" data-filter="sent">Sent</button>
+        </div>
+      </div>
+
+      <div class="transfers-list" id="transfersList">
+        <div class="empty-state">
+          <span class="empty-emoji">🌱</span>
+          <p>No parcels yet. Select a device and drop a file to send it across!</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>Made with 💚 by <strong>Lorapok Labs</strong> · Biological UI · Portable LAN Drop</span>
+    </footer>
+  </div>
+
+  <!-- QR Pairing Modal -->
+  <div class="modal-backdrop hidden" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-card card-glass">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">ANDROID ↔ LINUX PAIRING</span>
+          <h3 id="qrModalTitle">Scan from your Phone</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btnCloseQr" aria-label="Close">✕</button>
+      </div>
+
+      <div class="qr-frame" id="qrImageWrap"></div>
+
+      <div class="iface-picker hidden" id="ifacePickerWrap">
+        <label for="ifaceSelect">Network Interface:</label>
+        <select id="ifaceSelect"></select>
+      </div>
+
+      <div class="qr-url-row">
+        <code id="qrUrlText">http://localhost:7474</code>
+        <button type="button" class="pill-btn pill-soft" id="btnCopyUrl">Copy</button>
+      </div>
+
+      <p class="qr-hint">
+        Connect your Android phone to the <strong>same Wi-Fi</strong>, scan the QR code, and tap <em>"Add to Home Screen"</em> in Chrome (or launch with <code>--https</code> for full PWA Share Sheet integration).
+      </p>
+    </div>
+  </div>
+
+  <!-- PIN Gate Modal (only if server started with --pin) -->
+  <div class="modal-backdrop hidden" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+    <div class="modal-card card-glass modal-small">
+      <span class="eyebrow">PROTECTED NEST</span>
+      <h3 id="pinModalTitle">Enter Room PIN</h3>
+      <p class="qr-hint">This LoraDrop session requires a PIN to join and drop files.</p>
+      <form id="pinForm" class="pin-form">
+        <input type="password" id="pinInput" inputmode="numeric" placeholder="PIN" autocomplete="off" required />
+        <button type="submit" class="pill-btn pill-primary">Unlock ✨</button>
+      </form>
+      <p class="pin-error hidden" id="pinError">Incorrect PIN. Please try again.</p>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true">
+    <div class="modal-card card-glass modal-preview">
+      <div class="modal-head">
+        <h3 id="previewTitle">Preview</h3>
+        <button type="button" class="icon-btn" id="btnClosePreview" aria-label="Close">✕</button>
+      </div>
+      <div class="preview-body" id="previewBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

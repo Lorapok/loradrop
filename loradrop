@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PORT="${PORT:-7474}"
+OPEN_APP=0
+USE_HTTPS=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --app|--open) OPEN_APP=1 ;;
+    --https) USE_HTTPS=1 ;;
+  esac
+done
+
+# Extract custom --port if provided
+args=("$@")
+for ((i=0; i<${#args[@]}; i++)); do
+  if [[ "${args[$i]}" == "--port" || "${args[$i]}" == "-p" ]] && [[ $((i+1)) -lt ${#args[@]} ]]; then
+    PORT="${args[$((i+1))]}"
+  fi
+done
+
+PROTO="http"
+if [[ "$USE_HTTPS" -eq 1 ]]; then
+  PROTO="https"
+fi
+
+if [[ "$OPEN_APP" -eq 1 ]]; then
+  (
+    sleep 1
+    URL="${PROTO}://localhost:${PORT}"
+    if command -v google-chrome >/dev/null 2>&1; then
+      google-chrome --app="$URL" >/dev/null 2>&1 &
+    elif command -v chromium >/dev/null 2>&1; then
+      chromium --app="$URL" >/dev/null 2>&1 &
+    elif command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$URL" >/dev/null 2>&1 &
+    fi
+  ) &
+fi
+
+exec node "$SCRIPT_DIR/server.mjs" "$@"
