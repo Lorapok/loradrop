@@ -79,9 +79,12 @@ const state = {
   transfers: [],
   serverInfo: null,
   ws: null,
+  pingTimer: null,
+  rttMs: null,
   reconnectDelay: 1000,
   deferredPrompt: null,
   newTransferIds: new Set(),
+  speedsById: new Map(),
 };
 
 /* ---------- Sensory Audio & Visual Helpers ---------- */
@@ -142,6 +145,39 @@ function formatBytes(bytes) {
     u++;
   }
   return `${val < 10 && u > 0 ? val.toFixed(1) : Math.round(val)} ${units[u]}`;
+}
+
+function formatSpeed(bytesPerSec) {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return '0 B/s';
+  const mbps = (bytesPerSec * 8) / 1_000_000;
+  const mbpsStr = mbps >= 10 ? `${Math.round(mbps)} Mbps` : `${mbps.toFixed(1)} Mbps`;
+  return `${formatBytes(bytesPerSec)}/s (${mbpsStr})`;
+}
+
+function createSpeedTracker() {
+  const startedAt = performance.now();
+  let lastAt = startedAt;
+  let lastBytes = 0;
+  let emaBps = 0;
+  return {
+    sample(loadedBytes) {
+      const now = performance.now();
+      const dt = (now - lastAt) / 1000;
+      const db = loadedBytes - lastBytes;
+      if (dt >= 0.06 && db >= 0) {
+        const inst = db / dt;
+        emaBps = emaBps === 0 ? inst : emaBps * 0.65 + inst * 0.35;
+        lastAt = now;
+        lastBytes = loadedBytes;
+      }
+      const totalSec = Math.max(0.005, (now - startedAt) / 1000);
+      return emaBps > 0 ? emaBps : loadedBytes / totalSec;
+    },
+    finish(totalBytes) {
+      const totalSec = Math.max(0.004, (performance.now() - startedAt) / 1000);
+      return totalBytes / totalSec;
+    },
+  };
 }
 
 function formatTime(ts) {
@@ -314,6 +350,7 @@ function sendWs(payload) {
 }
 
 function connectWebSocket() {
+  clearInterval(state.pingTimer);
   if (state.ws) {
     try { state.ws.close(); } catch {}
   }
@@ -332,11 +369,19 @@ function connectWebSocket() {
       avatar: state.myAvatar,
       pin: state.pin,
     }));
+    ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+    state.pingTimer = setInterval(() => sendWs({ type: 'ping', ts: Date.now() }), 10000);
   });
 
   ws.addEventListener('message', (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
+
+    if (msg.type === 'pong' && msg.ts) {
+      state.rttMs = Math.max(1, Date.now() - Number(msg.ts));
+      updateSubtitle();
+      return;
+    }
 
     if (msg.type === 'auth:error') {
       els.pinError.classList.remove('hidden');
@@ -392,6 +437,7 @@ function connectWebSocket() {
   });
 
   ws.addEventListener('close', () => {
+    clearInterval(state.pingTimer);
     els.connectionSubtitle.textContent = 'Reconnecting to nest…';
     setTimeout(() => {
       state.reconnectDelay = Math.min(state.reconnectDelay * 1.5, 6000);
@@ -402,10 +448,11 @@ function connectWebSocket() {
 
 function updateSubtitle() {
   const count = state.devices.length;
+  const rtt = state.rttMs ? ` · ${state.rttMs} ms` : '';
   els.connectionSubtitle.textContent =
     count <= 1
-      ? 'Nest ready · Open Pair Phone to connect Android'
-      : `Nest active · ${count} devices connected on LAN`;
+      ? `Local LAN ready${rtt} · Open Pair Phone to connect Android`
+      : `Local LAN active · ${count} devices connected${rtt}`;
 }
 
 function ensureValidSelection() {
@@ -627,25 +674,33 @@ function uploadSingleFile(file) {
     if (state.pin) params.set('pin', state.pin);
 
     const xhr = new XMLHttpRequest();
-    const startedAt = performance.now();
+    const tracker = createSpeedTracker();
     xhr.open('POST', `/api/upload?${params.toString()}`);
 
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       const pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
-      const elapsedSec = Math.max(0.1, (performance.now() - startedAt) / 1000);
-      const speed = formatBytes(e.loaded / elapsedSec);
+      const bps = tracker.sample(e.loaded);
       fill.style.width = `${pct}%`;
-      statusSpan.textContent = `${pct}% · ${speed}/s`;
+      statusSpan.textContent = `⚡ ${pct}% · ${formatSpeed(bps)}`;
     };
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
+        const finalBps = tracker.finish(file.size);
+        const speedText = formatSpeed(finalBps);
+        try {
+          const { transfer } = JSON.parse(xhr.responseText);
+          if (transfer?.id) {
+            state.speedsById.set(transfer.id, speedText);
+            renderTransfers();
+          }
+        } catch {}
         fill.style.width = '100%';
-        statusSpan.textContent = 'Delivered ✨';
+        statusSpan.textContent = `⚡ LAN · ${speedText}`;
         playChime('drop');
         setPokaMood('happy', 1400);
-        setTimeout(() => item.remove(), 1800);
+        setTimeout(() => item.remove(), 4200);
       } else {
         statusSpan.textContent = 'Failed';
         showToast(`Upload failed for ${file.name}`);
@@ -750,8 +805,9 @@ function renderTransfers() {
 
     const sub = document.createElement('div');
     sub.className = 'transfer-sub';
+    const speedPart = state.speedsById.get(t.id) ? ` · ${state.speedsById.get(t.id)}` : '';
     const hostNote = t.hostSavedPath ? ' · Saved to Linux Inbox' : '';
-    sub.textContent = `${formatBytes(t.size)} · ${t.senderName} → ${t.targetName} · ${formatTime(t.createdAt)}${hostNote}`;
+    sub.textContent = `${formatBytes(t.size)}${speedPart} · ⚡ Local LAN · ${t.senderName} → ${t.targetName} · ${formatTime(t.createdAt)}${hostNote}`;
 
     meta.append(name, sub);
 

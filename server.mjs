@@ -629,7 +629,7 @@ export async function createLoraDropServer(userOptions = {}) {
           if (msg.avatar) dev.avatar = String(msg.avatar).slice(0, 16);
           broadcast({ type: 'devices:update', devices: publicDeviceList() });
         } else if (msg.type === 'ping') {
-          client.send({ type: 'pong', ts: Date.now() });
+          client.send({ type: 'pong', ts: msg.ts || Date.now() });
         }
       });
 

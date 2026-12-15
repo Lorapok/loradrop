@@ -283,7 +283,22 @@ export class LoraDropRoom extends DurableObject {
       });
       this.broadcast({ type: 'devices:update', devices: this.publicDevices() });
     } else if (msg.type === 'ping') {
-      ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+      ws.send(JSON.stringify({ type: 'pong', ts: msg.ts || Date.now() }));
+    } else if (msg.type === 'rtc:signal' && msg.to && msg.signal) {
+      const payload = JSON.stringify({
+        type: 'rtc:signal',
+        from: att.id,
+        signal: msg.signal,
+      });
+      for (const d of this.devices.values()) {
+        if (d.id === msg.to) {
+          try {
+            d.ws.send(payload);
+          } catch {
+            // ignore closed peer sockets
+          }
+        }
+      }
     }
   }
 
