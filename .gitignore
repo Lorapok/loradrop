@@ -1,4 +1,10 @@
 data/
 dist/
+website/public/downloads/*.deb
+website/public/downloads/*.tar.gz
+website/public/downloads/*.zip
+website/public/downloads/*.tgz
+website/public/downloads/SHA256SUMS.txt
+website/.wrangler/
 *.log
 .DS_Store

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#26a673" />
+  <title>Downloads — LoraDrop Packages for Linux, Android, Windows &amp; macOS</title>
+  <meta name="description" content="Download official LoraDrop v1.0.0 packages for Ubuntu/Debian (.deb), Linux portable, Windows, macOS, and Android PWA with SHA-256 verification." />
+  <link rel="canonical" href="https://loradrop.lorapok.tech/downloads" />
+  <meta property="og:title" content="Download LoraDrop v1.0.0 — All Platforms" />
+  <meta property="og:description" content="Official packages and SHA-256 checksums for Linux, Windows, macOS, and Android PWA." />
+  <meta property="og:url" content="https://loradrop.lorapok.tech/downloads" />
+  <meta property="og:image" content="https://loradrop.lorapok.tech/media/loradrop-banner.png" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C6E7QEG63P"></script>
+  <script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="wordmark" href="/"><img src="/media/loradrop-logo.png" alt="LoraDrop" /><span>LoraDrop<small>by Lorapok Labs</small></span></a>
+      <nav class="nav-links">
+        <a href="/app">Use Live PWA</a>
+        <a class="active" href="/downloads">Downloads</a>
+        <a href="/about">About</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="/app">Launch App ✨</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="doc-card">
+      <p class="eyebrow">OFFICIAL RELEASE · v1.0.0</p>
+      <h1>Download LoraDrop for Every Ecosystem</h1>
+      <p>All packages below are built from verified <code>Lorapok/loradrop</code> releases and protected by our <a href="/license">Free-Use Software License</a>. Portable &amp; <code>.deb</code> builds require Node.js 18+ on desktop.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Artifact</th>
+              <th>How to Run</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Android / Web PWA</strong></td>
+              <td>Hosted HTTPS PWA</td>
+              <td>Open in Chrome &amp; tap <em>Add to Home Screen</em></td>
+              <td><a class="btn btn-primary btn-sm" href="/app">Open PWA</a></td>
+            </tr>
+            <tr>
+              <td><strong>Linux (Debian/Ubuntu)</strong></td>
+              <td><code>loradrop_1.0.0_all.deb</code></td>
+              <td><code>sudo dpkg -i loradrop_1.0.0_all.deb &amp;&amp; loradrop --app</code></td>
+              <td><a class="btn btn-soft btn-sm" href="/downloads/loradrop_1.0.0_all.deb">Download .deb</a></td>
+            </tr>
+            <tr>
+              <td><strong>Linux Portable</strong></td>
+              <td><code>loradrop-1.0.0-linux-portable.tar.gz</code></td>
+              <td><code>tar -xzf ... &amp;&amp; ./loradrop --app</code></td>
+              <td><a class="btn btn-soft btn-sm" href="/downloads/loradrop-1.0.0-linux-portable.tar.gz">Download .tar.gz</a></td>
+            </tr>
+            <tr>
+              <td><strong>Windows Portable</strong></td>
+              <td><code>loradrop-1.0.0-windows-portable.zip</code></td>
+              <td>Extract &amp; run <code>LoraDrop-Open.cmd</code></td>
+              <td><a class="btn btn-soft btn-sm" href="/downloads/loradrop-1.0.0-windows-portable.zip">Download .zip</a></td>
+            </tr>
+            <tr>
+              <td><strong>macOS Portable</strong></td>
+              <td><code>loradrop-1.0.0-macos-portable.tar.gz</code></td>
+              <td>Extract &amp; run <code>LoraDrop.command</code></td>
+              <td><a class="btn btn-soft btn-sm" href="/downloads/loradrop-1.0.0-macos-portable.tar.gz">Download .tar.gz</a></td>
+            </tr>
+            <tr>
+              <td><strong>PWA Static Bundle</strong></td>
+              <td><code>loradrop-1.0.0-pwa-bundle.zip</code></td>
+              <td>Static UI assets bundle</td>
+              <td><a class="btn btn-ghost btn-sm" href="/downloads/loradrop-1.0.0-pwa-bundle.zip">Download .zip</a></td>
+            </tr>
+            <tr>
+              <td><strong>Node.js Tarball</strong></td>
+              <td><code>loradrop-1.0.0.tgz</code></td>
+              <td><code>npm install -g ./loradrop-1.0.0.tgz</code></td>
+              <td><a class="btn btn-ghost btn-sm" href="/downloads/loradrop-1.0.0.tgz">Download .tgz</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Verify Integrity (SHA-256)</h2>
+      <p>Download <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a> or verify on GitHub Releases:</p>
+      <pre>curl -LO https://loradrop.lorapok.tech/downloads/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt</pre>
+      <p><a class="btn btn-ghost btn-sm" href="https://github.com/Lorapok/loradrop/releases" target="_blank" rel="noopener">View GitHub Releases ↗</a></p>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <span>© 2026 <a href="https://lorapok.tech">Lorapok Labs</a></span>
+    <nav class="footer-links">
+      <a href="/about">About</a><a href="/license">License</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/security">Security</a>
+    </nav>
+  </footer>
+</body>
+</html>

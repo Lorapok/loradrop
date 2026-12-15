@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="blossom">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#26a673" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>LoraDrop Live App — Drop Files Across Linux &amp; Android</title>
+  <meta name="description" content="Use LoraDrop directly in your browser or install as an Android/Desktop PWA. Pair devices by Room QR code and drag-and-drop any file." />
+  <link rel="canonical" href="https://loradrop.lorapok.tech/app" />
+  <link rel="manifest" href="/app/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/app/styles.css" />
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C6E7QEG63P"></script>
+  <script src="/assets/analytics.js" defer></script>
+  <style>
+    .room-bar {
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .room-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .room-code-input {
+      font-family: inherit;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      width: 120px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+    .relay-note {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-blobs" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar card-glass">
+      <div class="brand">
+        <a href="/" title="Back to LoraDrop home">
+          <img src="/media/loradrop-logo.png" alt="LoraDrop Poka" class="brand-logo" />
+        </a>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1>LoraDrop</h1>
+            <span class="badge-brand">Live Cloud PWA</span>
+          </div>
+          <p class="brand-sub" id="connectionSubtitle">Connecting to room nest…</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="pill-btn pill-soft" id="btnQr">📱 Pair Phone</button>
+        <button type="button" class="pill-btn pill-soft hidden" id="btnInstallPwa">✨ Install PWA</button>
+        <a class="pill-btn pill-ghost" href="/downloads">Desktop Apps</a>
+        <button type="button" class="icon-btn" id="btnSound" title="Toggle cute sound chimes" aria-pressed="true">🔔</button>
+        <button type="button" class="icon-btn" id="btnTheme" title="Switch Blossom / Night Firefly theme">🌙</button>
+      </div>
+    </header>
+
+    <section class="room-bar card-glass">
+      <div class="room-controls">
+        <span class="eyebrow" style="margin:0">ROOM CODE</span>
+        <input type="text" id="inputRoomCode" class="room-code-input" maxlength="20" aria-label="Room code" />
+        <button type="button" class="pill-btn pill-soft" id="btnJoinRoom">Join</button>
+        <button type="button" class="pill-btn pill-ghost" id="btnNewRoom" title="Generate fresh private room">🎲 New</button>
+      </div>
+      <span class="relay-note">Hosted relay: up to 25 MB/file · auto-deletes in 1 hr · Need unlimited LAN speed? <a href="/downloads">Get Desktop App</a></span>
+    </section>
+
+    <section class="self-bar card-glass">
+      <div class="self-identity">
+        <button type="button" class="avatar-btn" id="btnCycleAvatar" title="Tap to change your cute mascot avatar">🐛</button>
+        <div class="self-meta">
+          <span class="eyebrow">YOUR DEVICE</span>
+          <div class="name-edit-row">
+            <input type="text" id="inputMyName" maxlength="36" aria-label="Your device name" />
+            <span class="os-chip" id="myOsBadge">Browser</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="toggle-pill" title="Automatically trigger file download when a drop arrives for this device">
+        <input type="checkbox" id="chkAutoReceive" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-label">Auto-receive</span>
+      </label>
+    </section>
+
+    <main class="main-grid">
+      <section class="panel card-glass devices-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">STEP 1 · PICK RECEIVER</span>
+            <h2>Who gets the drop?</h2>
+          </div>
+          <span class="count-pill" id="deviceCountPill">0 online</span>
+        </div>
+
+        <div class="devices-list" id="devicesList" role="listbox" aria-label="Connected devices"></div>
+      </section>
+
+      <section class="panel card-glass drop-panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">STEP 2 · DRAG &amp; DROP ANYTHING</span>
+            <h2 id="dropHeadline">Send to <span class="target-highlight" id="targetLabel">All Devices</span></h2>
+          </div>
+          <button type="button" class="pill-btn pill-ghost" id="btnToggleSnippet">📝 Text / Link</button>
+        </div>
+
+        <div class="drop-nest" id="dropNest" tabindex="0" role="button" aria-label="Drop any file here or click to browse">
+          <div class="poka-stage" id="pokaStage" data-mood="idle">
+            <svg class="poka-svg" viewBox="0 0 180 150" aria-hidden="true">
+              <ellipse class="poka-wing poka-wing-l" cx="50" cy="78" rx="28" ry="16" transform="rotate(-22 50 78)" />
+              <ellipse class="poka-wing poka-wing-r" cx="130" cy="78" rx="28" ry="16" transform="rotate(22 130 78)" />
+              <path class="poka-ant" d="M77 45 Q65 20 48 18" />
+              <path class="poka-ant" d="M103 45 Q115 20 132 18" />
+              <circle class="poka-bulb" cx="48" cy="18" r="8" />
+              <circle class="poka-bulb" cx="132" cy="18" r="8" />
+              <ellipse class="poka-body" cx="90" cy="86" rx="44" ry="46" />
+              <ellipse class="poka-belly" cx="90" cy="102" rx="29" ry="24" />
+              <circle class="poka-eye" cx="74" cy="68" r="5.5" />
+              <circle class="poka-eye" cx="106" cy="68" r="5.5" />
+              <circle class="poka-glint" cx="72" cy="66" r="2" />
+              <circle class="poka-glint" cx="104" cy="66" r="2" />
+              <ellipse class="poka-cheek" cx="63" cy="77" rx="7" ry="4" />
+              <ellipse class="poka-cheek" cx="117" cy="77" rx="7" ry="4" />
+              <path class="poka-mouth" d="M82 78 Q90 85 98 78" />
+            </svg>
+          </div>
+
+          <p class="drop-title" id="dropTitle">Drop any file right here!</p>
+          <p class="drop-sub">Photos, APKs, ZIPs, PDFs, videos, code — anything up to 25 MB. You can also <strong>Ctrl+V</strong> paste.</p>
+
+          <div class="drop-actions">
+            <button type="button" class="pill-btn pill-primary" id="btnPickFiles"><span>📂</span><span>Choose Files</span></button>
+            <input type="file" id="fileInput" multiple hidden />
+          </div>
+        </div>
+
+        <div class="snippet-box hidden" id="snippetBox">
+          <textarea id="snippetInput" rows="3" placeholder="Paste a link, command, or cute note for the selected device…"></textarea>
+          <div class="snippet-actions">
+            <button type="button" class="pill-btn pill-primary" id="btnSendSnippet">Send Note ✨</button>
+          </div>
+        </div>
+
+        <div class="upload-queue" id="uploadQueue"></div>
+      </section>
+    </main>
+
+    <section class="panel card-glass transfers-panel">
+      <div class="panel-head transfers-head">
+        <div>
+          <span class="eyebrow">PARCEL TRAY</span>
+          <h2>Incoming &amp; Recent Drops</h2>
+        </div>
+        <div class="filter-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-filter="all">All</button>
+          <button type="button" class="tab-btn" data-filter="inbox">For Me</button>
+          <button type="button" class="tab-btn" data-filter="sent">Sent</button>
+        </div>
+      </div>
+
+      <div class="transfers-list" id="transfersList"></div>
+    </section>
+
+    <footer class="footer-note">
+      <span>© 2026 <a href="https://lorapok.tech">Lorapok Labs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/license">License</a> · <a href="/about">About</a></span>
+    </footer>
+  </div>
+
+  <!-- QR Modal -->
+  <div class="modal-backdrop hidden" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-card card-glass">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">ANDROID ↔ LINUX ROOM PAIRING</span>
+          <h3 id="qrModalTitle">Scan from your Phone</h3>
+        </div>
+        <button type="button" class="icon-btn" id="btnCloseQr" aria-label="Close">✕</button>
+      </div>
+      <div class="qr-frame" id="qrImageWrap"></div>
+      <div class="qr-url-row">
+        <code id="qrUrlText"></code>
+        <button type="button" class="pill-btn pill-soft" id="btnCopyUrl">Copy</button>
+      </div>
+      <p class="qr-hint">Scan this QR code from Android Chrome to join room <strong id="qrRoomBadge"></strong> and optionally tap <em>Install app / Add to Home Screen</em>.</p>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true">
+    <div class="modal-card card-glass modal-preview">
+      <div class="modal-head">
+        <h3 id="previewTitle">Preview</h3>
+        <button type="button" class="icon-btn" id="btnClosePreview" aria-label="Close">✕</button>
+      </div>
+      <div class="preview-body" id="previewBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="/app/app.js"></script>
+</body>
+</html>

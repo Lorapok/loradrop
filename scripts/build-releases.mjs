@@ -201,8 +201,18 @@ async function main() {
     ].filter(Boolean);
 
     const sums = await writeChecksums(artifacts);
+    const allFiles = [...artifacts, sums];
+
+    if (process.argv.includes('--sync-website')) {
+      const webDownloads = path.join(ROOT, 'website', 'public', 'downloads');
+      await fsp.mkdir(webDownloads, { recursive: true });
+      for (const f of allFiles) {
+        await fsp.copyFile(f, path.join(webDownloads, path.basename(f)));
+      }
+    }
+
     console.log('Built LoraDrop release artifacts:');
-    for (const f of [...artifacts, sums]) {
+    for (const f of allFiles) {
       const stat = await fsp.stat(f);
       console.log(`  - ${path.basename(f)} (${stat.size} bytes)`);
     }
