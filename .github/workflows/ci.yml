@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Syntax check core and frontend modules
+        run: |
+          node --check server.mjs lib/ws.mjs lib/qr.mjs public/app.js public/sw.js
+
+      - name: Run LoraDrop test suite
+        run: npm test
+
+      - name: Verify website tests if present
+        run: |
+          if [ -f website/test/worker.test.mjs ]; then
+            node --test website/test/worker.test.mjs
+          fi
+
+      - name: Build ecosystem release packages if script present
+        run: |
+          if [ -f scripts/build-releases.mjs ]; then
+            node scripts/build-releases.mjs
+            ls -lh dist/
+          fi
+
+      - name: Upload built artifacts
+        if: always() && hashFiles('dist/*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: loradrop-dist
+          path: dist/
+          retention-days: 14
