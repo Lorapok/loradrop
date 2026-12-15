@@ -392,8 +392,10 @@ function decodeSafe(s) {
 }
 
 const CLEAN_HTML_ROUTES = new Map([
-  ['/about', '/about.html'],
+  ['/', '/index.html'],
+  ['/app', '/app/index.html'],
   ['/downloads', '/downloads.html'],
+  ['/about', '/about.html'],
   ['/terms', '/terms.html'],
   ['/privacy', '/privacy.html'],
   ['/license', '/license.html'],
@@ -472,8 +474,9 @@ export default {
       }
     }
 
-    // Clean URL rewrites for legal/info pages
-    const cleanTarget = CLEAN_HTML_ROUTES.get(pathname.replace(/\/+$/, '') || '/');
+    // Clean URL rewrites for HTML pages (no redirect loops)
+    const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+    const cleanTarget = CLEAN_HTML_ROUTES.get(normalizedPath);
     if (cleanTarget) {
       const rewritten = new URL(cleanTarget, url.origin);
       return env.ASSETS.fetch(new Request(rewritten.toString(), request));
