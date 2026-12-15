@@ -23,8 +23,8 @@ jobs:
         run: |
           node --check server.mjs lib/ws.mjs lib/qr.mjs public/app.js public/sw.js
 
-      - name: Run LoraDrop test suite
-        run: npm test
+      - name: Run LoraDrop test suites
+        run: node --test test/server.test.mjs test/packaging.test.mjs
 
       - name: Verify website tests if present
         run: |
