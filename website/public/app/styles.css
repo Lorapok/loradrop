@@ -55,6 +55,17 @@ body {
   transition: background 0.35s ease, color 0.3s ease;
 }
 
+a {
+  color: var(--brand-deep);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .ambient-blobs {
   position: fixed;
   inset: 0;
@@ -83,7 +94,7 @@ body {
 .app-shell {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 18px 16px 36px;
+  padding: 18px 16px 88px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -189,6 +200,7 @@ h2 {
   font-family: inherit;
   font-size: 0.88rem;
   font-weight: 700;
+  text-decoration: none !important;
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
 }
@@ -970,8 +982,59 @@ h2 {
 }
 
 .footer-note {
-  text-align: center;
-  font-size: 0.8rem;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  font-size: 0.82rem;
   color: var(--ink-muted);
-  padding-top: 4px;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.footer-links a:hover {
+  border-color: var(--brand);
+  color: var(--brand-deep);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .footer-note {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

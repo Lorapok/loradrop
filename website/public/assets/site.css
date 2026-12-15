@@ -21,6 +21,7 @@
 
 body {
   margin: 0;
+  padding-bottom: 84px;
   font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: radial-gradient(circle at 12% 10%, #dcfce7 0%, transparent 42%),
               radial-gradient(circle at 90% 18%, #ffe7dd 0%, transparent 40%),
@@ -330,12 +331,18 @@ th { color: var(--brand-deep); font-weight: 800; }
 
 .site-footer {
   margin-top: 34px;
-  padding: 24px 0 40px;
-  border-top: 1px solid var(--border);
-  font-size: 0.86rem;
+  padding: 16px 20px;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  font-size: 0.84rem;
   color: var(--ink-muted);
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -343,7 +350,28 @@ th { color: var(--brand-deep); font-weight: 800; }
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 8px;
+}
+
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease, color 0.16s ease;
+}
+
+.footer-links a:hover {
+  border-color: var(--brand);
+  color: var(--brand-deep);
+  transform: translateY(-1px);
+  text-decoration: none;
 }
 
 .consent-pill {
