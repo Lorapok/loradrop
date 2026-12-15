@@ -1,0 +1,32 @@
+LoraDrop Software License (Free-Use, Source-Available — All Source Code Rights Reserved)
+Copyright (c) 2026 Lorapok Labs (https://lorapok.tech)
+Maintained by Mohammad Maizied Hasan Majumder <founder@lorapok.tech>
+
+1. GRANT OF SOFTWARE USE RIGHTS
+You are granted a worldwide, non-exclusive, royalty-free, revocable license to download,
+install, and run the unmodified LoraDrop software packages, binaries, PWA web application,
+and official releases solely for your personal, educational, internal business, or commercial
+file-transfer operations, subject to the accompanying Terms & Conditions and Privacy Policy
+at https://loradrop.lorapok.tech/terms and https://loradrop.lorapok.tech/privacy.
+
+2. RESERVATION OF SOURCE CODE RIGHTS (NO SOURCE CODE LICENSE GRANTED)
+This repository is made publicly visible for transparency, issue tracking, and official
+package distribution. NO open-source code license (such as MIT, Apache, GPL, or BSD) is
+granted. Unless you receive explicit prior written permission from Lorapok Labs, you may NOT:
+  a) Copy, fork for redistribution, modify, or create derivative works from the source code;
+  b) Redistribute, republish, mirror, or bundle the source code or modified builds as your
+     own software, template, SaaS, or product;
+  c) Sell, sublicense, rent, lease, or commercially exploit the LoraDrop codebase or brand
+     assets (including the LoraDrop name, Poka mascot, and Lorapok Labs trademarks);
+  d) Remove or alter copyright notices, license notices, or brand attributions.
+
+3. OFFICIAL DISTRIBUTION CHANNELS
+Official LoraDrop releases and hosted PWA access are published exclusively via:
+  - Website & Web App: https://loradrop.lorapok.tech
+  - GitHub Releases:   https://github.com/Lorapok/loradrop
+
+4. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL LORAPOK LABS OR ITS MAINTAINERS BE LIABLE
+FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
